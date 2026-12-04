@@ -269,6 +269,8 @@ jobs:
     - name: Build and deploy backend with CDK
       id: backend-deploy
       working-directory: ./backend
+      env:
+        EMAIL_FORWARD_TO: ${{ secrets.EMAIL_FORWARD_TO }}
       run: |
         echo "🏗️ Building backend..."
         bun install
@@ -290,6 +292,17 @@ jobs:
           --context alphaVantageApiKey="${{ secrets.ALPHA_VANTAGE_API_KEY || '' }}" \
           --context marketDataApiKey="${{ secrets.MARKET_DATA_API_KEY || '' }}" \
           --outputs-file cdk-outputs.json
+
+        # Mail to support@ forwards to the inbox in the EMAIL_FORWARD_TO secret (kept out
+        # of this public repo). Without the secret, email forwarding is left alone.
+        if [ -n "$EMAIL_FORWARD_TO" ]; then
+          echo "📧 Deploying email forwarding..."
+          bun run cdk deploy EmailStack \
+            --require-approval never \
+            --context forwardTo="$EMAIL_FORWARD_TO"
+        else
+          echo "⏭️ EMAIL_FORWARD_TO not set; skipping email forwarding"
+        fi
         
         # Extract API URL from CDK outputs
         if [ -f "cdk-outputs.json" ]; then

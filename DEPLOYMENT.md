@@ -123,6 +123,7 @@ In the `prod` environment, go to **Secrets** section and add:
 - `S3_BUCKET_NAME`: Your S3 bucket name for frontend hosting
 
 **Optional Secrets:**
+- `EMAIL_FORWARD_TO`: Inbox that mail to support@ forwards to (deploys `EmailStack`)
 - `ALPHA_VANTAGE_API_KEY`: For live stock data in options calculator
 - `MARKET_DATA_API_KEY`: Alternative market data source
 
@@ -170,6 +171,31 @@ cd backend
 bun install
 bun run cdk bootstrap
 ```
+
+### 5. Deep links (CloudFront)
+
+The distribution isn't managed by CDK. So that routes like `/applications` load directly
+instead of S3 returning 403, CloudFront serves `index.html` for 403 and 404 responses:
+
+```bash
+backend/scripts/cloudfront-spa-fallback.sh
+```
+
+### 6. Email forwarding (SES)
+
+`EmailStack` (`backend/infrastructure/stacks/email-stack.ts`) receives mail for
+support@trevordrivendevelopment.com and forwards it to a personal inbox. The backend deploy
+step deploys it when the `prod` environment has an `EMAIL_FORWARD_TO` secret, so the inbox
+stays out of this public repo. To deploy it by hand instead:
+
+```bash
+cd backend
+bunx cdk deploy EmailStack -c forwardTo=you@example.com
+```
+
+While the SES account is in the sandbox, SES emails that inbox a verification link after
+the first deploy; click it before forwarding works. To forward more addresses, add them to `addresses` in
+`infrastructure/bin/app.ts`.
 
 ## Deployment Workflow
 

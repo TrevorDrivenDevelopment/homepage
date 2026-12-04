@@ -40,6 +40,14 @@ const gridItems: GridItem[] = [
     description: 'Check out some of my'
   },
   {
+    title: 'Event Horizon Buffet',
+    icon: '/static/event-horizon-buffet/icon.png',
+    linkText: 'Event Horizon Buffet',
+    linkUrl: '/event-horizon-buffet',
+    description: 'Play my iPhone space game for young planet fans,',
+    isInternal: true
+  },
+  {
     title: 'Side projects',
     icon: '/static/github.png',
     linkText: 'side projects live',
