@@ -4,6 +4,7 @@ node_modules
 build
 backend/dist
 backend/cdk.out
+backend/cdk-outputs.json
 # public directory contains static assets
 # static assets are in public/static/
 

@@ -60,23 +60,63 @@ async function handleOptionsCalculation(
  * Returns error message if invalid, null if valid
  */
 function validateCalculationRequest(request: CalculationRequest): string | null {
-  if (!request.securityPrice || request.securityPrice <= 0) {
+  // The body is untrusted JSON, so check real types and sizes, not just truthiness.
+  if (!request || typeof request !== 'object') {
+    return 'Request body must be a JSON object';
+  }
+
+  if (!isPositiveNumber(request.securityPrice)) {
     return 'Security price must be a positive number';
   }
-  
-  if (!request.investmentAmount || request.investmentAmount <= 0) {
+
+  if (!isPositiveNumber(request.investmentAmount)) {
     return 'Investment amount must be a positive number';
   }
-  
-  if (!request.options || request.options.length === 0) {
+
+  if (!Array.isArray(request.options) || request.options.length === 0) {
     return 'At least one option must be provided';
   }
-  
-  if (!request.percentageIncrements || request.percentageIncrements.length === 0) {
+  if (request.options.length > MAX_OPTIONS) {
+    return `No more than ${MAX_OPTIONS} options can be provided`;
+  }
+
+  if (!Array.isArray(request.percentageIncrements) || request.percentageIncrements.length === 0) {
     return 'Percentage increments must be provided';
+  }
+  if (request.percentageIncrements.length > MAX_PERCENTAGE_INCREMENTS) {
+    return `No more than ${MAX_PERCENTAGE_INCREMENTS} percentage increments can be provided`;
+  }
+  if (!request.percentageIncrements.every(isFiniteNumber)) {
+    return 'Percentage increments must be numbers';
+  }
+
+  const optionsValid = request.options.every(option =>
+    option && typeof option === 'object' &&
+    isNonNegativeNumber(option.strike) &&
+    isNonNegativeNumber(option.bid) &&
+    isNonNegativeNumber(option.ask) &&
+    (option.price === undefined || option.price === null || isNonNegativeNumber(option.price))
+  );
+  if (!optionsValid) {
+    return 'Each option needs numeric strike, bid and ask values';
   }
 
   return null; // Valid
+}
+
+const MAX_OPTIONS = 1000;
+const MAX_PERCENTAGE_INCREMENTS = 100;
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isPositiveNumber(value: unknown): value is number {
+  return isFiniteNumber(value) && value > 0;
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0;
 }
 
 function calculateOptionsReturns(request: CalculationRequest): CalculationResult {
@@ -155,7 +195,11 @@ function analyzeOption(option: ManualOptionProfile, investmentAmount: number, se
       shares, 
       contracts,
       percentageGainLoss,
-      ...option 
+      // Named fields only: spreading the option would echo back whatever else was sent.
+      strike: option.strike,
+      bid: option.bid,
+      ask: option.ask,
+      ...(option.price != null && { price: option.price }),
     };
   });
 

@@ -136,9 +136,8 @@ export class HomepageStack extends cdk.Stack {
 
     createSsmParam('HomepageApiKeyParam', 'api-key', apiKey.keyId, 'Homepage API Key ID');
 
-    const alphaVantageParam = createSsmParam(
-      'AlphaVantageApiKey', 'alpha-vantage-api-key', alphaVantageApiKey, 'Alpha Vantage API key for stock data',
-    );
+    // The Alpha Vantage key reaches the options Lambda as an environment variable only.
+    // It used to be copied into a plain-text SSM String parameter that nothing read.
     const marketDataParam = createSsmParam(
       'MarketDataApiKey', 'market-data-api-key', marketDataApiKey, 'Market Data API key',
     );
@@ -150,7 +149,6 @@ export class HomepageStack extends cdk.Stack {
     const calculatorFunction = createLambda('CalculatorFunction', 'calculator');
 
     // SSM access grants
-    grantSsmAccess(alphaVantageParam, optionsFunction);
     grantSsmAccess(marketDataParam,   optionsFunction, calculatorFunction);
 
     // ── Route Wiring ────────────────────────────────────────────────────

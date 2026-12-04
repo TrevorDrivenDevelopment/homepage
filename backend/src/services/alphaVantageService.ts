@@ -3,7 +3,7 @@ import { StockQuote, OptionQuote } from '../types/api';
 import { API_CONFIG, TIMEOUT_CONFIG, CACHE_TTL } from '../config/apiConfig';
 import { cache } from '../utils/cache';
 import { throttledCall, RateLimitError } from '../utils/rateLimiter';
-import { log } from '../utils/logger';
+import { log, errorSummary } from '../utils/logger';
 
 export class AlphaVantageService {
   private readonly apiKey: string;
@@ -21,13 +21,21 @@ export class AlphaVantageService {
    */
   private checkForApiError(data: Record<string, unknown>): void {
     if (data['Error Message']) {
-      throw new Error(`Alpha Vantage Error: ${data['Error Message']}`);
+      throw new Error(`Alpha Vantage Error: ${this.redact(data['Error Message'])}`);
     }
     // Both "Note" and "Information" indicate rate limiting on the free tier
     if (data['Note'] || data['Information']) {
-      const msg = (data['Note'] || data['Information']) as string;
-      throw new RateLimitError(msg);
+      throw new RateLimitError(this.redact(data['Note'] || data['Information']));
     }
+  }
+
+  /**
+   * Alpha Vantage echoes the API key back in its messages ("We have detected your API
+   * key as ..."), so strip it before the text is logged or put in an error.
+   */
+  private redact(message: unknown): string {
+    const text = String(message);
+    return this.apiKey ? text.split(this.apiKey).join('[redacted]') : text;
   }
 
   /**
@@ -87,7 +95,7 @@ export class AlphaVantageService {
       log.debug(`Cached stock quote for ${upperSymbol} (TTL: ${CACHE_TTL.STOCK_QUOTE / 1000}s)`);
       return result;
     } catch (error) {
-      log.error('Stock quote error', error);
+      log.error('Stock quote error', errorSummary(error));
       throw error;
     }
   }
@@ -136,7 +144,7 @@ export class AlphaVantageService {
 
       return latestContracts;
     } catch (error) {
-      log.error('Alpha Vantage Options API error', error);
+      log.error('Alpha Vantage Options API error', errorSummary(error));
       if (axios.isAxiosError(error)) {
         log.error('Response status', error.response?.status);
         throw new Error(`Failed to fetch options chain: ${error.message}`);
@@ -220,7 +228,7 @@ export class AlphaVantageService {
 
     // Check for rate limiting
     if (this.isRateLimited(response.data)) {
-      const msg = (response.data['Note'] || response.data['Information']) as string;
+      const msg = this.redact(response.data['Note'] || response.data['Information']);
       log.debug('Overview API rate-limited', msg.substring(0, 80));
       throw new RateLimitError(msg);
     }

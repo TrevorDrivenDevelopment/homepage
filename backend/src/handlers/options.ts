@@ -2,12 +2,14 @@ import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { createSuccessResponse, createErrorResponse, getPathParameter } from '../utils/response';
 import { AlphaVantageService } from '../services/alphaVantageService';
 import { RateLimitError } from '../utils/rateLimiter';
-import { log } from '../utils/logger';
+import { log, errorSummary } from '../utils/logger';
 import { OptionQuote, OptionsChainResponse } from '../types/api';
 
 const alphaVantageService = new AlphaVantageService(
   process.env.ALPHA_VANTAGE_API_KEY || ''
 );
+
+const SYMBOL_PATTERN = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 
 export const handler = async (
   event: APIGatewayProxyEvent
@@ -24,10 +26,17 @@ export const handler = async (
   }
 
   try {
-    const symbol = getPathParameter(event, 'symbol');
-    
-    if (!symbol) {
+    const rawSymbol = getPathParameter(event, 'symbol');
+
+    if (!rawSymbol) {
       return createErrorResponse(400, 'Symbol parameter is required');
+    }
+
+    // The symbol goes to the upstream API and into cache keys, so only accept
+    // something shaped like a ticker (e.g. AAPL, BRK.B, BF-B).
+    const symbol = rawSymbol.trim().toUpperCase();
+    if (!SYMBOL_PATTERN.test(symbol)) {
+      return createErrorResponse(400, 'Invalid symbol');
     }
 
     // Route based on path
@@ -39,7 +48,7 @@ export const handler = async (
       return createErrorResponse(404, 'Endpoint not found');
     }
   } catch (error) {
-    log.error('Options handler error', error);
+    log.error('Options handler error', errorSummary(error));
     return createErrorResponse(500, 'Internal server error');
   }
 };
@@ -56,12 +65,12 @@ async function handleStockQuote(symbol: string): Promise<APIGatewayProxyResult> 
     log.debug('Successfully fetched stock quote', { symbol });
     return createSuccessResponse(stockQuote);
   } catch (error) {
-    log.error('Stock quote error', error);
+    log.error('Stock quote error', errorSummary(error));
     if (error instanceof RateLimitError) {
       return createErrorResponse(429, 'Alpha Vantage rate limit reached. Please try again later.');
     }
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    return createErrorResponse(500, `Failed to fetch stock quote: ${errorMessage}`);
+    // The upstream error text stays in the logs; callers get a fixed message.
+    return createErrorResponse(500, `Failed to fetch stock quote for ${symbol}`);
   }
 }
 
@@ -111,11 +120,10 @@ async function handleOptionsChain(symbol: string): Promise<APIGatewayProxyResult
     });
     return createSuccessResponse(response);
   } catch (error) {
-    log.error('Options chain error', error);
+    log.error('Options chain error', errorSummary(error));
     if (error instanceof RateLimitError) {
       return createErrorResponse(429, 'Alpha Vantage rate limit reached. Please try again later.');
     }
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    return createErrorResponse(500, `Failed to fetch options chain: ${errorMessage}`);
+    return createErrorResponse(500, `Failed to fetch options chain for ${symbol}`);
   }
 }
