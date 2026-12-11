@@ -5,7 +5,7 @@ import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 function makeEvent(overrides: Partial<APIGatewayProxyEvent> = {}): APIGatewayProxyEvent {
   return {
     httpMethod: 'POST',
-    path: '/api/calculator/calculate',
+    path: '/api/calculator/options',
     body: null,
     headers: {},
     multiValueHeaders: {},

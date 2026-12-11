@@ -18,7 +18,8 @@ export const handler = async (
   }
 
   try {
-    if (event.httpMethod === 'POST' && event.path.includes('/calculate')) {
+    // Must match the route API Gateway and the dev server expose: POST /api/calculator/options.
+    if (event.httpMethod === 'POST' && event.path.endsWith('/calculator/options')) {
       return await handleOptionsCalculation(event);
     }
 
